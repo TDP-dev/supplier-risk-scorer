@@ -105,6 +105,6 @@ docs/index.html           results as a web page (the live link)
 ## Built with
 
 Python (standard library only) for the scoring, and plain HTML, CSS and JavaScript for the
-scorecard page. I built this with Claude as a coding partner.
+scorecard page.
 
 More of my work: [tdp-dev.github.io](https://tdp-dev.github.io)
