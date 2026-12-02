@@ -1,0 +1,97 @@
+# Scoring rules. Change the numbers here, not in the code.
+#
+# Every factor turns into "risk points" from 0 (fine) to 100 (bad):
+#   - at the "good" value or better  -> 0 points
+#   - at the "bad" value or worse    -> 100 points
+#   - anywhere in between            -> a straight line between the two
+# Yes/no factors are all or nothing: the risky answer is 100 points, the other is 0.
+#
+# Factor weights inside a category add up to 1. Category weights add up to 1.
+
+[tiers]
+# Overall score (0-100, higher = riskier) where each tier starts. Below "moderate" is Low.
+moderate = 25
+high = 45
+critical = 65
+
+[override]
+# One really bad area shouldn't get averaged away by two good ones.
+# If any single category scores this high, the supplier is at least "High".
+category_score = 80
+
+# ---------------- Delivery ----------------
+[categories.delivery]
+label = "Delivery"
+weight = 0.35
+
+[categories.delivery.factors.on_time_delivery_pct]
+label = "On-time delivery"
+unit = "%"
+weight = 0.65
+good = 98
+bad = 85
+
+[categories.delivery.factors.lead_time_days]
+label = "Lead time"
+unit = " days"
+weight = 0.35
+good = 14
+bad = 60
+
+# ---------------- Quality ----------------
+[categories.quality]
+label = "Quality"
+weight = 0.35
+
+[categories.quality.factors.defect_rate_ppm]
+label = "Defect rate"
+unit = " ppm"
+weight = 0.5
+good = 200
+bad = 5000
+
+[categories.quality.factors.open_corrective_actions]
+label = "Open corrective actions"
+unit = ""
+weight = 0.2
+good = 0
+bad = 5
+
+[categories.quality.factors.months_since_audit]
+label = "Months since last audit"
+unit = ""
+weight = 0.3
+good = 6
+bad = 30
+
+# ---------------- Continuity ----------------
+# Could we keep getting parts if something went wrong with this supplier?
+[categories.continuity]
+label = "Continuity"
+weight = 0.30
+
+[categories.continuity.factors.financial_health_score]
+label = "Financial health score"
+unit = ""
+weight = 0.35
+good = 80
+bad = 40
+
+[categories.continuity.factors.single_source]
+label = "Single source"
+weight = 0.30
+risky_answer = "yes"
+risky_text = "Single source, no backup supplier"
+
+[categories.continuity.factors.location_risk]
+label = "Location risk"
+unit = " of 5"
+weight = 0.20
+good = 1
+bad = 5
+
+[categories.continuity.factors.iso_9001_certified]
+label = "ISO 9001 certified"
+weight = 0.15
+risky_answer = "no"
+risky_text = "Not ISO 9001 certified"

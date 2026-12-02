@@ -1,0 +1,41 @@
+supplier_id,supplier_name,category,annual_spend,on_time_delivery_pct,lead_time_days,defect_rate_ppm,open_corrective_actions,months_since_audit,financial_health_score,single_source,location_risk,iso_9001_certified
+S001,Hollis Packaging,Packaging,1264000,90.8,52,210,1,14,74,no,3,yes
+S002,Brightwater Freight,Logistics,371000,99.2,12,210,0,12,76,no,1,yes
+S003,Redwood Electronics,Electronics,213000,90.9,63,310,1,16,79,yes,1,yes
+S004,Pinecrest Metals,Raw materials,2779000,98.7,13,340,1,12,82,no,1,yes
+S005,Orchard Tooling,Tooling,1683000,84.0,36,530,0,16,56,no,2,yes
+S006,Ironbridge Freight,Logistics,331000,97.8,15,490,0,12,91,yes,2,yes
+S007,Garnet Containers,Packaging,2104000,99.7,12,270,0,,77,no,1,yes
+S008,Fairmont Controls,Electronics,3237000,86.4,35,850,1,7,56,no,1,no
+S009,Delmar Materials,Raw materials,912000,95.9,29,200,1,9,45,no,5,no
+S010,Preston Containers,Packaging,434000,96.5,14,70,0,11,85,no,1,no
+S011,Alder Freight,Logistics,297000,93.7,25,3120,3,28,73,no,2,yes
+S012,Cobalt Controls,Electronics,440000,97.8,8,350,0,2,80,no,1,yes
+S013,Kingsford Electronics,Electronics,449000,84.2,32,480,2,5,56,no,1,yes
+S014,Ridgeway Circuits,Electronics,427000,99.4,12,210,1,6,93,no,2,yes
+S015,Quarry Logistics,Logistics,233000,88.7,69,2030,4,19,31,yes,3,no
+S016,Tamarack Tool and Die,Tooling,1530000,99.6,14,310,0,11,70,no,2,yes
+S017,Foxhill Circuits,Electronics,257000,96.0,19,4170,2,10,69,no,3,yes
+S018,Oakmont Metalworks,Machined parts,414000,89.5,47,610,2,12,55,no,3,yes
+S019,Harlow Machining,Machined parts,884000,82.5,48,4460,3,26,46,yes,2,no
+S020,Upland Metals,Raw materials,743000,97.4,29,520,0,7,30,no,5,yes
+S021,Westbrook Tooling,Tooling,638000,96.5,16,210,0,7,74,no,1,yes
+S022,Northfield Tooling,Tooling,1407000,94.0,17,630,0,8,,no,4,yes
+S023,Cedar Logistics,Logistics,76000,95.3,13,620,0,9,42,yes,3,no
+S024,Maple Logistics,Logistics,359000,98.9,18,340,1,12,94,no,1,yes
+S025,Linden Containers,Packaging,156000,97.7,23,90,0,6,69,no,1,yes
+S026,Marlow Tool and Die,Tooling,421000,96.0,20,4880,2,19,71,no,2,yes
+S027,Stonegate Freight,Logistics,112000,97.4,12,320,1,8,85,no,2,yes
+S028,Yarrow Materials,Raw materials,887000,95.7,18,410,0,16,30,yes,5,yes
+S029,Elm Packaging,Packaging,792000,96.8,7,60,1,11,95,no,2,yes
+S030,Vantage Logistics,Logistics,534000,87.9,28,820,0,16,68,no,4,no
+S031,Ivy Electronics,Electronics,371000,86.0,70,4000,5,34,43,no,5,yes
+S032,Eastgate Logistics,Logistics,312000,96.8,28,390,0,10,42,yes,4,no
+S033,Lakeview Packaging,Packaging,241000,98.6,13,70,1,7,85,no,1,yes
+S034,Glenrock Materials,Raw materials,2518000,97.8,18,180,1,8,85,no,1,yes
+S035,Ashby Packaging,Packaging,304000,99.0,12,430,0,11,85,yes,2,yes
+S036,Birch Logistics,Logistics,169000,96.2,19,190,1,7,78,no,2,yes
+S037,Newhall Metals,Raw materials,441000,96.2,18,140,0,12,69,no,1,yes
+S038,Kestrel Machining,Machined parts,78000,87.1,41,500,1,16,66,yes,1,yes
+S039,Dunmore Electronics,Electronics,3606000,85.2,59,3270,3,20,48,no,3,no
+S040,Juniper Packaging,Packaging,1742000,93.2,29,360,1,7,44,yes,3,yes

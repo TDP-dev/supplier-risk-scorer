@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplier risk scorecard | Tim Pata</title>
+<meta name="description" content="40 sample suppliers scored for delivery, quality and continuity risk by a Python script. Every score comes with its reasons.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+/* Scorecard page. score.py fills in the data at the bottom, everything else is in this file.
+   Same black and blue look as my portfolio site. */
+
+:root {
+  --black: #02040A;
+  --surface: #05122B;
+  --raised: #0B1D42;
+  --ink: #EEF3FB;
+  --soft: #C6D2E4;
+  --muted: #9AA9C0;
+  --line: rgba(140, 175, 255, 0.16);
+  --grid: rgba(140, 175, 255, 0.10);
+  --sky: #7DB8FF;
+  --main: #4C8DFF;
+
+  /* tier colors. Always shown next to the tier name, never on their own. */
+  --low: #5FD3A0;
+  --moderate: #F2C15C;
+  --high: #FF9A62;
+  --critical: #FF8296;
+
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--black); }
+body {
+  margin: 0; color: var(--ink); background-color: var(--black);
+  background-image: linear-gradient(180deg, #02040A 0%, #030915 18%, #051330 60%, #08204F 100%);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: var(--font-display); margin: 0; letter-spacing: -0.015em; text-wrap: balance; }
+p { margin: 0; }
+a { color: var(--sky); text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; border-radius: 4px; }
+.wrap { width: min(1120px, 100% - 2 * clamp(16px, 4vw, 40px)); margin-inline: auto; }
+
+/* top bar */
+.top { border-bottom: 1px solid var(--line); }
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; color: var(--ink); text-decoration: none; }
+.top-links { display: flex; gap: clamp(14px, 3vw, 28px); font-size: 0.94rem; }
+.top-links a { color: var(--soft); text-decoration: none; }
+.top-links a:hover { color: var(--ink); text-decoration: underline; }
+
+/* intro */
+.intro { padding-block: clamp(36px, 6vw, 72px) clamp(24px, 4vw, 40px); max-width: 780px; }
+.intro h1 { font-size: clamp(2.1rem, 5.4vw, 3.5rem); font-weight: 700; line-height: 1.04; }
+.lead { margin-top: 18px; font-size: clamp(1.05rem, 1.6vw, 1.2rem); color: var(--soft); max-width: 62ch; }
+.note { margin-top: 12px; font-size: 0.92rem; color: var(--muted); max-width: 70ch; }
+
+/* tier tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+.tile { padding: 22px 20px 22px 0; }
+.tile + .tile { padding-left: 20px; border-left: 1px solid var(--line); }
+.tile-value { font-family: var(--font-display); font-weight: 700; line-height: 1.1; font-size: clamp(1.9rem, 3.6vw, 2.7rem); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tile-sub { margin-top: 4px; font-size: 0.88rem; color: var(--muted); }
+
+.tier { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.tier::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--tier-color); flex: none; }
+.tier-Low { --tier-color: var(--low); }
+.tier-Moderate { --tier-color: var(--moderate); }
+.tier-High { --tier-color: var(--high); }
+.tier-Critical { --tier-color: var(--critical); }
+
+/* question rows: question on the left, content on the right */
+.question {
+  display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px);
+  padding-block: clamp(28px, 4.5vw, 48px); border-top: 1px solid var(--line);
+}
+.q-text h2 { font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: 600; line-height: 1.15; }
+.takeaway { margin-top: 10px; color: var(--soft); font-size: 0.98rem; max-width: 46ch; }
+.q-body { min-width: 0; }
+
+/* chart */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 0.88rem; color: var(--soft); margin-bottom: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.key-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--main); }
+.key-ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--main); }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axis-text { fill: var(--muted); font-size: 12px; font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+.band-text { fill: var(--soft); font-size: 12.5px; font-weight: 500; font-family: var(--font-body); }
+.dot-label { fill: var(--ink); font-size: 12.5px; font-weight: 600; font-family: var(--font-body); }
+.grid-line { stroke: var(--grid); stroke-width: 1; }
+.cut-line { stroke: rgba(140, 175, 255, 0.26); stroke-width: 1; }
+
+.tip {
+  position: absolute; z-index: 20; pointer-events: none; max-width: 280px;
+  background: var(--raised); border: 1px solid rgba(140, 175, 255, 0.28); border-radius: 10px;
+  padding: 10px 12px; font-size: 0.86rem; color: var(--soft); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.tip-title { color: var(--ink); font-weight: 600; }
+.tip-line { margin-top: 4px; }
+.tip-line strong { color: var(--ink); }
+
+/* supplier table */
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 14px; font-size: 0.92rem; }
+.controls label { color: var(--muted); }
+select { font: inherit; color: var(--ink); background: var(--raised); border: 1px solid rgba(140, 175, 255, 0.28); border-radius: 8px; padding: 7px 10px; }
+.count { color: var(--soft); }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.93rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 12px 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 0.82rem; line-height: 1.3; vertical-align: bottom; }
+.num { text-align: right; white-space: nowrap; }
+td.num, th.num { padding-right: 8px; padding-left: 12px; }
+th.num { white-space: normal; }
+.sub { display: block; font-size: 0.82rem; color: var(--muted); font-weight: 400; }
+.strong { color: var(--ink); font-weight: 600; }
+tr.supplier:hover { background: rgba(140, 175, 255, 0.07); }
+.open-btn { font: inherit; font-weight: 500; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; display: inline-flex; gap: 8px; align-items: baseline; }
+.open-btn::before { content: "+"; color: var(--sky); font-weight: 600; width: 1ch; flex: none; }
+.open-btn[aria-expanded="true"]::before { content: "\2212"; }
+.open-btn:hover { color: var(--sky); }
+.name-cell .sub { margin-left: calc(1ch + 8px); }
+.meter { display: block; height: 4px; border-radius: 4px; background: rgba(140, 175, 255, 0.14); margin-top: 6px; min-width: 44px; }
+.meter i { display: block; height: 100%; border-radius: 4px; background: var(--main); }
+tr.detail td { background: rgba(2, 6, 16, 0.5); padding: 14px 16px 16px calc(1ch + 16px); }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px 32px; }
+.detail h3 { margin: 0 0 6px; font-family: var(--font-body); font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+.detail ul { margin: 0; padding: 0; list-style: none; }
+.detail li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.detail li span:last-child { color: var(--muted); white-space: nowrap; }
+.flag { margin-top: 10px; font-size: 0.88rem; color: var(--soft); }
+.more { margin-top: 14px; font: inherit; font-weight: 500; color: var(--ink); background: transparent; border: 1px solid rgba(140, 175, 255, 0.34); border-radius: 999px; padding: 8px 18px; cursor: pointer; }
+.more:hover { background: rgba(140, 175, 255, 0.10); }
+
+/* rules */
+.rules-note { color: var(--soft); font-size: 0.95rem; max-width: 64ch; margin-bottom: 14px; }
+.rules-table td:first-child { color: var(--ink); font-weight: 500; }
+.rules-table .group td { padding-top: 16px; color: var(--sky); font-weight: 600; border-bottom-color: rgba(140, 175, 255, 0.28); }
+
+.foot { border-top: 1px solid var(--line); margin-top: 8px; padding-block: 28px 44px; color: var(--muted); font-size: 0.9rem; }
+.foot p + p { margin-top: 6px; }
+
+@media (max-width: 860px) {
+  .question { grid-template-columns: 1fr; gap: 18px; }
+  .takeaway { max-width: 60ch; }
+}
+@media (max-width: 700px) {
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .tile { padding: 18px 14px 16px 0; }
+  .tile + .tile { padding-left: 0; border-left: 0; }
+  .tile:nth-child(even) { padding-left: 16px; border-left: 1px solid var(--line); }
+  .tile:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .hide-small { display: none; }
+  th, td { padding: 8px 10px 8px 0; }
+  td.num, th.num { padding-right: 0; padding-left: 10px; }
+  .detail-grid { grid-template-columns: 1fr; }
+  tr.detail td { padding: 12px 12px 14px; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="https://tdp-dev.github.io">Tim Pata</a>
+    <nav class="top-links" aria-label="Project links">
+      <a href="https://tdp-dev.github.io">Portfolio</a>
+      <a href="https://github.com/TDP-dev/supplier-risk-scorer">Code on GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <h1>Supplier risk scorecard</h1>
+    <p class="lead">A Python script scores every supplier on delivery, quality and continuity, sorts them into four risk tiers, and says why. The rules sit in one small file anyone can read and change.</p>
+    <p class="note" id="note"></p>
+  </section>
+
+  <section class="tiles" id="tiles" aria-label="Suppliers in each risk tier"></section>
+
+  <section class="question">
+    <div class="q-text">
+      <h2>Where is the money at risk?</h2>
+      <p class="takeaway" id="take-chart"></p>
+    </div>
+    <div class="q-body">
+      <div class="legend">
+        <span><i class="key-dot"></i>One supplier</span>
+        <span><i class="key-ring"></i>Raised to High because one area is very weak</span>
+      </div>
+      <div class="chart" id="chart"></div>
+    </div>
+  </section>
+
+  <section class="question">
+    <div class="q-text">
+      <h2>Who needs attention first?</h2>
+      <p class="takeaway">Riskiest suppliers are at the top. Open a supplier to see what is driving its score and how many points each problem adds.</p>
+    </div>
+    <div class="q-body">
+      <div class="controls">
+        <label for="tier-filter">Tier</label>
+        <select id="tier-filter"></select>
+        <span class="count" id="count" aria-live="polite"></span>
+      </div>
+      <div class="table-scroll" id="table"></div>
+      <button class="more" id="more" type="button" hidden></button>
+    </div>
+  </section>
+
+  <section class="question">
+    <div class="q-text">
+      <h2>How are the scores made?</h2>
+      <p class="takeaway" id="take-rules"></p>
+    </div>
+    <div class="q-body">
+      <p class="rules-note">Each measure turns into risk points from 0 to 100. A supplier at the “no risk” value or better gets 0, one at the “full risk” value or worse gets 100, and anything in between is a straight line. Missing data counts as full risk.</p>
+      <div class="table-scroll" id="rules"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>The suppliers on this page are made up. A script in the repo creates them.</p>
+    <p>Built by Tim Pata with Claude as a coding partner. <a href="https://github.com/TDP-dev/supplier-risk-scorer">See how it works on GitHub</a>.</p>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="status" hidden></div>
+
+<script>
+// score.py swaps the "null" on the next line for the real results.
+var REPORT = {
+ "suppliers": [
+  {
+   "id": "S019",
+   "name": "Harlow Machining",
+   "category": "Machined parts",
+   "spend": 884000,
+   "tier": "Critical",
+   "score": 84.2,
+   "scores": {
+    "delivery": 90.9,
+    "quality": 81.4,
+    "continuity": 79.8
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 22.8,
+     "text": "On-time delivery: 82.5% (target 98%)"
+    },
+    {
+     "points": 15.5,
+     "text": "Defect rate: 4460 ppm (target 200 ppm)"
+    },
+    {
+     "points": 9.1,
+     "text": "Lead time: 48 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S031",
+   "name": "Ivy Electronics",
+   "category": "Electronics",
+   "spend": 371000,
+   "tier": "Critical",
+   "score": 80.3,
+   "scores": {
+    "delivery": 95.0,
+    "quality": 89.6,
+    "continuity": 52.4
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 21.0,
+     "text": "On-time delivery: 86.0% (target 98%)"
+    },
+    {
+     "points": 13.9,
+     "text": "Defect rate: 4000 ppm (target 200 ppm)"
+    },
+    {
+     "points": 12.2,
+     "text": "Lead time: 70 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S015",
+   "name": "Quarry Logistics",
+   "category": "Logistics",
+   "spend": 233000,
+   "tier": "Critical",
+   "score": 73.5,
+   "scores": {
+    "delivery": 81.5,
+    "quality": 51.3,
+    "continuity": 90.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 16.3,
+     "text": "On-time delivery: 88.7% (target 98%)"
+    },
+    {
+     "points": 12.2,
+     "text": "Lead time: 69 days (target 14 days)"
+    },
+    {
+     "points": 10.5,
+     "text": "Financial health score: 31 (target 80)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S039",
+   "name": "Dunmore Electronics",
+   "category": "Electronics",
+   "spend": 3606000,
+   "tier": "Critical",
+   "score": 71.8,
+   "scores": {
+    "delivery": 98.2,
+    "quality": 61.5,
+    "continuity": 53.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 22.4,
+     "text": "On-time delivery: 85.2% (target 98%)"
+    },
+    {
+     "points": 12.0,
+     "text": "Lead time: 59 days (target 14 days)"
+    },
+    {
+     "points": 11.2,
+     "text": "Defect rate: 3270 ppm (target 200 ppm)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S038",
+   "name": "Kestrel Machining",
+   "category": "Machined parts",
+   "spend": 78000,
+   "tier": "High",
+   "score": 45.8,
+   "scores": {
+    "delivery": 75.0,
+    "quality": 19.6,
+    "continuity": 42.2
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 19.1,
+     "text": "On-time delivery: 87.1% (target 98%)"
+    },
+    {
+     "points": 9.0,
+     "text": "Single source, no backup supplier"
+    },
+    {
+     "points": 7.2,
+     "text": "Lead time: 41 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S005",
+   "name": "Orchard Tooling",
+   "category": "Tooling",
+   "spend": 1683000,
+   "tier": "High",
+   "score": 42.0,
+   "scores": {
+    "delivery": 81.7,
+    "quality": 15.9,
+    "continuity": 26.0
+   },
+   "raised_by": "Delivery",
+   "reasons": [
+    {
+     "points": 22.8,
+     "text": "On-time delivery: 84.0% (target 98%)"
+    },
+    {
+     "points": 6.3,
+     "text": "Financial health score: 56 (target 80)"
+    },
+    {
+     "points": 5.9,
+     "text": "Lead time: 36 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S032",
+   "name": "Eastgate Logistics",
+   "category": "Logistics",
+   "spend": 312000,
+   "tier": "High",
+   "score": 36.3,
+   "scores": {
+    "delivery": 16.7,
+    "quality": 7.0,
+    "continuity": 93.2
+   },
+   "raised_by": "Continuity",
+   "reasons": [
+    {
+     "points": 10.0,
+     "text": "Financial health score: 42 (target 80)"
+    },
+    {
+     "points": 9.0,
+     "text": "Single source, no backup supplier"
+    },
+    {
+     "points": 4.5,
+     "text": "Not ISO 9001 certified"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S028",
+   "name": "Yarrow Materials",
+   "category": "Raw materials",
+   "spend": 887000,
+   "tier": "High",
+   "score": 35.7,
+   "scores": {
+    "delivery": 14.5,
+    "quality": 14.7,
+    "continuity": 85.0
+   },
+   "raised_by": "Continuity",
+   "reasons": [
+    {
+     "points": 10.5,
+     "text": "Financial health score: 30 (target 80)"
+    },
+    {
+     "points": 9.0,
+     "text": "Single source, no backup supplier"
+    },
+    {
+     "points": 6.0,
+     "text": "Location risk: 5 of 5 (target 1 of 5)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S023",
+   "name": "Cedar Logistics",
+   "category": "Logistics",
+   "spend": 76000,
+   "tier": "High",
+   "score": 34.0,
+   "scores": {
+    "delivery": 13.5,
+    "quality": 8.1,
+    "continuity": 88.2
+   },
+   "raised_by": "Continuity",
+   "reasons": [
+    {
+     "points": 10.0,
+     "text": "Financial health score: 42 (target 80)"
+    },
+    {
+     "points": 9.0,
+     "text": "Single source, no backup supplier"
+    },
+    {
+     "points": 4.7,
+     "text": "On-time delivery: 95.3% (target 98%)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S008",
+   "name": "Fairmont Controls",
+   "category": "Electronics",
+   "spend": 3237000,
+   "tier": "Moderate",
+   "score": 40.9,
+   "scores": {
+    "delivery": 74.0,
+    "quality": 12.0,
+    "continuity": 36.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 20.3,
+     "text": "On-time delivery: 86.4% (target 98%)"
+    },
+    {
+     "points": 6.3,
+     "text": "Financial health score: 56 (target 80)"
+    },
+    {
+     "points": 5.6,
+     "text": "Lead time: 35 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S018",
+   "name": "Oakmont Metalworks",
+   "category": "Machined parts",
+   "spend": 414000,
+   "tier": "Moderate",
+   "score": 40.2,
+   "scores": {
+    "delivery": 67.6,
+    "quality": 19.8,
+    "continuity": 31.9
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 14.9,
+     "text": "On-time delivery: 89.5% (target 98%)"
+    },
+    {
+     "points": 8.8,
+     "text": "Lead time: 47 days (target 14 days)"
+    },
+    {
+     "points": 6.6,
+     "text": "Financial health score: 55 (target 80)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S030",
+   "name": "Vantage Logistics",
+   "category": "Logistics",
+   "spend": 534000,
+   "tier": "Moderate",
+   "score": 40.2,
+   "scores": {
+    "delivery": 61.2,
+    "quality": 19.0,
+    "continuity": 40.5
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 17.7,
+     "text": "On-time delivery: 87.9% (target 98%)"
+    },
+    {
+     "points": 4.5,
+     "text": "Not ISO 9001 certified"
+    },
+    {
+     "points": 4.5,
+     "text": "Location risk: 4 of 5 (target 1 of 5)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S003",
+   "name": "Redwood Electronics",
+   "category": "Electronics",
+   "spend": 213000,
+   "tier": "Moderate",
+   "score": 40.1,
+   "scores": {
+    "delivery": 70.5,
+    "quality": 17.6,
+    "continuity": 30.9
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 12.4,
+     "text": "On-time delivery: 90.9% (target 98%)"
+    },
+    {
+     "points": 12.2,
+     "text": "Lead time: 63 days (target 14 days)"
+    },
+    {
+     "points": 9.0,
+     "text": "Single source, no backup supplier"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S011",
+   "name": "Alder Freight",
+   "category": "Logistics",
+   "spend": 297000,
+   "tier": "Moderate",
+   "score": 38.3,
+   "scores": {
+    "delivery": 29.9,
+    "quality": 69.9,
+    "continuity": 11.1
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 10.6,
+     "text": "Defect rate: 3120 ppm (target 200 ppm)"
+    },
+    {
+     "points": 9.6,
+     "text": "Months since last audit: 28 (target 6)"
+    },
+    {
+     "points": 7.5,
+     "text": "On-time delivery: 93.7% (target 98%)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S013",
+   "name": "Kingsford Electronics",
+   "category": "Electronics",
+   "spend": 449000,
+   "tier": "Moderate",
+   "score": 37.7,
+   "scores": {
+    "delivery": 78.7,
+    "quality": 10.9,
+    "continuity": 21.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 22.8,
+     "text": "On-time delivery: 84.2% (target 98%)"
+    },
+    {
+     "points": 6.3,
+     "text": "Financial health score: 56 (target 80)"
+    },
+    {
+     "points": 4.8,
+     "text": "Lead time: 32 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S040",
+   "name": "Juniper Packaging",
+   "category": "Packaging",
+   "spend": 1742000,
+   "tier": "Moderate",
+   "score": 36.3,
+   "scores": {
+    "delivery": 35.4,
+    "quality": 6.9,
+    "continuity": 71.5
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 9.4,
+     "text": "Financial health score: 44 (target 80)"
+    },
+    {
+     "points": 9.0,
+     "text": "Single source, no backup supplier"
+    },
+    {
+     "points": 8.4,
+     "text": "On-time delivery: 93.2% (target 98%)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S026",
+   "name": "Marlow Tool and Die",
+   "category": "Tooling",
+   "spend": 421000,
+   "tier": "Moderate",
+   "score": 34.5,
+   "scores": {
+    "delivery": 14.6,
+    "quality": 73.0,
+    "continuity": 12.9
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 17.1,
+     "text": "Defect rate: 4880 ppm (target 200 ppm)"
+    },
+    {
+     "points": 5.7,
+     "text": "Months since last audit: 19 (target 6)"
+    },
+    {
+     "points": 3.5,
+     "text": "On-time delivery: 96.0% (target 98%)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S001",
+   "name": "Hollis Packaging",
+   "category": "Packaging",
+   "spend": 1264000,
+   "tier": "Moderate",
+   "score": 32.2,
+   "scores": {
+    "delivery": 64.9,
+    "quality": 14.1,
+    "continuity": 15.2
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 12.6,
+     "text": "On-time delivery: 90.8% (target 98%)"
+    },
+    {
+     "points": 10.1,
+     "text": "Lead time: 52 days (target 14 days)"
+    },
+    {
+     "points": 3.5,
+     "text": "Months since last audit: 14 (target 6)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S009",
+   "name": "Delmar Materials",
+   "category": "Raw materials",
+   "spend": 912000,
+   "tier": "Moderate",
+   "score": 30.1,
+   "scores": {
+    "delivery": 21.9,
+    "quality": 7.8,
+    "continuity": 65.6
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 9.2,
+     "text": "Financial health score: 45 (target 80)"
+    },
+    {
+     "points": 6.0,
+     "text": "Location risk: 5 of 5 (target 1 of 5)"
+    },
+    {
+     "points": 4.5,
+     "text": "Not ISO 9001 certified"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S017",
+   "name": "Foxhill Circuits",
+   "category": "Electronics",
+   "spend": 257000,
+   "tier": "Moderate",
+   "score": 29.8,
+   "scores": {
+    "delivery": 13.8,
+    "quality": 54.4,
+    "continuity": 19.6
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 14.5,
+     "text": "Defect rate: 4170 ppm (target 200 ppm)"
+    },
+    {
+     "points": 3.5,
+     "text": "On-time delivery: 96.0% (target 98%)"
+    },
+    {
+     "points": 3.0,
+     "text": "Location risk: 3 of 5 (target 1 of 5)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S022",
+   "name": "Northfield Tooling",
+   "category": "Tooling",
+   "spend": 1407000,
+   "tier": "Moderate",
+   "score": 25.3,
+   "scores": {
+    "delivery": 22.3,
+    "quality": 7.0,
+    "continuity": 50.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 10.5,
+     "text": "Financial health score: no data, scored as worst case"
+    },
+    {
+     "points": 7.0,
+     "text": "On-time delivery: 94.0% (target 98%)"
+    },
+    {
+     "points": 4.5,
+     "text": "Location risk: 4 of 5 (target 1 of 5)"
+    }
+   ],
+   "missing": [
+    "Financial health score"
+   ]
+  },
+  {
+   "id": "S020",
+   "name": "Upland Metals",
+   "category": "Raw materials",
+   "spend": 743000,
+   "tier": "Low",
+   "score": 23.1,
+   "scores": {
+    "delivery": 14.4,
+    "quality": 4.6,
+    "continuity": 55.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 10.5,
+     "text": "Financial health score: 30 (target 80)"
+    },
+    {
+     "points": 6.0,
+     "text": "Location risk: 5 of 5 (target 1 of 5)"
+    },
+    {
+     "points": 4.0,
+     "text": "Lead time: 29 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S006",
+   "name": "Ironbridge Freight",
+   "category": "Logistics",
+   "spend": 331000,
+   "tier": "Low",
+   "score": 14.8,
+   "scores": {
+    "delivery": 1.8,
+    "quality": 10.5,
+    "continuity": 35.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 9.0,
+     "text": "Single source, no backup supplier"
+    },
+    {
+     "points": 2.6,
+     "text": "Months since last audit: 12 (target 6)"
+    },
+    {
+     "points": 1.5,
+     "text": "Location risk: 2 of 5 (target 1 of 5)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S035",
+   "name": "Ashby Packaging",
+   "category": "Packaging",
+   "spend": 304000,
+   "tier": "Low",
+   "score": 13.5,
+   "scores": {
+    "delivery": 0.0,
+    "quality": 8.6,
+    "continuity": 35.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 9.0,
+     "text": "Single source, no backup supplier"
+    },
+    {
+     "points": 2.2,
+     "text": "Months since last audit: 11 (target 6)"
+    },
+    {
+     "points": 1.5,
+     "text": "Location risk: 2 of 5 (target 1 of 5)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S007",
+   "name": "Garnet Containers",
+   "category": "Packaging",
+   "spend": 2104000,
+   "tier": "Low",
+   "score": 11.5,
+   "scores": {
+    "delivery": 0.0,
+    "quality": 30.7,
+    "continuity": 2.6
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 10.5,
+     "text": "Months since last audit: no data, scored as worst case"
+    },
+    {
+     "points": 0.8,
+     "text": "Financial health score: 77 (target 80)"
+    },
+    {
+     "points": 0.3,
+     "text": "Defect rate: 270 ppm (target 200 ppm)"
+    }
+   ],
+   "missing": [
+    "Months since last audit"
+   ]
+  },
+  {
+   "id": "S037",
+   "name": "Newhall Metals",
+   "category": "Raw materials",
+   "spend": 441000,
+   "tier": "Low",
+   "score": 9.7,
+   "scores": {
+    "delivery": 12.0,
+    "quality": 7.5,
+    "continuity": 9.6
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 3.1,
+     "text": "On-time delivery: 96.2% (target 98%)"
+    },
+    {
+     "points": 2.9,
+     "text": "Financial health score: 69 (target 80)"
+    },
+    {
+     "points": 2.6,
+     "text": "Months since last audit: 12 (target 6)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S010",
+   "name": "Preston Containers",
+   "category": "Packaging",
+   "spend": 434000,
+   "tier": "Low",
+   "score": 9.3,
+   "scores": {
+    "delivery": 7.5,
+    "quality": 6.3,
+    "continuity": 15.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 4.5,
+     "text": "Not ISO 9001 certified"
+    },
+    {
+     "points": 2.6,
+     "text": "On-time delivery: 96.5% (target 98%)"
+    },
+    {
+     "points": 2.2,
+     "text": "Months since last audit: 11 (target 6)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S036",
+   "name": "Birch Logistics",
+   "category": "Logistics",
+   "spend": 169000,
+   "tier": "Low",
+   "score": 8.3,
+   "scores": {
+    "delivery": 12.8,
+    "quality": 5.2,
+    "continuity": 6.8
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 3.1,
+     "text": "On-time delivery: 96.2% (target 98%)"
+    },
+    {
+     "points": 1.5,
+     "text": "Location risk: 2 of 5 (target 1 of 5)"
+    },
+    {
+     "points": 1.4,
+     "text": "Open corrective actions: 1 (target 0)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S029",
+   "name": "Elm Packaging",
+   "category": "Packaging",
+   "spend": 792000,
+   "tier": "Low",
+   "score": 7.2,
+   "scores": {
+    "delivery": 6.0,
+    "quality": 10.2,
+    "continuity": 5.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 2.2,
+     "text": "Months since last audit: 11 (target 6)"
+    },
+    {
+     "points": 2.1,
+     "text": "On-time delivery: 96.8% (target 98%)"
+    },
+    {
+     "points": 1.5,
+     "text": "Location risk: 2 of 5 (target 1 of 5)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S016",
+   "name": "Tamarack Tool and Die",
+   "category": "Tooling",
+   "spend": 1530000,
+   "tier": "Low",
+   "score": 6.7,
+   "scores": {
+    "delivery": 0.0,
+    "quality": 7.4,
+    "continuity": 13.8
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 2.6,
+     "text": "Financial health score: 70 (target 80)"
+    },
+    {
+     "points": 2.2,
+     "text": "Months since last audit: 11 (target 6)"
+    },
+    {
+     "points": 1.5,
+     "text": "Location risk: 2 of 5 (target 1 of 5)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S025",
+   "name": "Linden Containers",
+   "category": "Packaging",
+   "spend": 156000,
+   "tier": "Low",
+   "score": 5.8,
+   "scores": {
+    "delivery": 8.3,
+    "quality": 0.0,
+    "continuity": 9.6
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 2.9,
+     "text": "Financial health score: 69 (target 80)"
+    },
+    {
+     "points": 2.4,
+     "text": "Lead time: 23 days (target 14 days)"
+    },
+    {
+     "points": 0.5,
+     "text": "On-time delivery: 97.7% (target 98%)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S024",
+   "name": "Maple Logistics",
+   "category": "Logistics",
+   "spend": 359000,
+   "tier": "Low",
+   "score": 5.6,
+   "scores": {
+    "delivery": 3.0,
+    "quality": 13.0,
+    "continuity": 0.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 2.6,
+     "text": "Months since last audit: 12 (target 6)"
+    },
+    {
+     "points": 1.4,
+     "text": "Open corrective actions: 1 (target 0)"
+    },
+    {
+     "points": 1.1,
+     "text": "Lead time: 18 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S027",
+   "name": "Stonegate Freight",
+   "category": "Logistics",
+   "spend": 112000,
+   "tier": "Low",
+   "score": 5.3,
+   "scores": {
+    "delivery": 3.0,
+    "quality": 7.8,
+    "continuity": 5.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 1.5,
+     "text": "Location risk: 2 of 5 (target 1 of 5)"
+    },
+    {
+     "points": 1.4,
+     "text": "Open corrective actions: 1 (target 0)"
+    },
+    {
+     "points": 1.0,
+     "text": "On-time delivery: 97.4% (target 98%)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S021",
+   "name": "Westbrook Tooling",
+   "category": "Tooling",
+   "spend": 638000,
+   "tier": "Low",
+   "score": 5.2,
+   "scores": {
+    "delivery": 9.0,
+    "quality": 1.4,
+    "continuity": 5.2
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 2.6,
+     "text": "On-time delivery: 96.5% (target 98%)"
+    },
+    {
+     "points": 1.6,
+     "text": "Financial health score: 74 (target 80)"
+    },
+    {
+     "points": 0.5,
+     "text": "Lead time: 16 days (target 14 days)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S004",
+   "name": "Pinecrest Metals",
+   "category": "Raw materials",
+   "spend": 2779000,
+   "tier": "Low",
+   "score": 4.5,
+   "scores": {
+    "delivery": 0.0,
+    "quality": 13.0,
+    "continuity": 0.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 2.6,
+     "text": "Months since last audit: 12 (target 6)"
+    },
+    {
+     "points": 1.4,
+     "text": "Open corrective actions: 1 (target 0)"
+    },
+    {
+     "points": 0.5,
+     "text": "Defect rate: 340 ppm (target 200 ppm)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S002",
+   "name": "Brightwater Freight",
+   "category": "Logistics",
+   "spend": 371000,
+   "tier": "Low",
+   "score": 3.7,
+   "scores": {
+    "delivery": 0.0,
+    "quality": 7.6,
+    "continuity": 3.5
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 2.6,
+     "text": "Months since last audit: 12 (target 6)"
+    },
+    {
+     "points": 1.1,
+     "text": "Financial health score: 76 (target 80)"
+    },
+    {
+     "points": 0.0,
+     "text": "Defect rate: 210 ppm (target 200 ppm)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S034",
+   "name": "Glenrock Materials",
+   "category": "Raw materials",
+   "spend": 2518000,
+   "tier": "Low",
+   "score": 3.7,
+   "scores": {
+    "delivery": 4.0,
+    "quality": 6.5,
+    "continuity": 0.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 1.4,
+     "text": "Open corrective actions: 1 (target 0)"
+    },
+    {
+     "points": 1.1,
+     "text": "Lead time: 18 days (target 14 days)"
+    },
+    {
+     "points": 0.9,
+     "text": "Months since last audit: 8 (target 6)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S014",
+   "name": "Ridgeway Circuits",
+   "category": "Electronics",
+   "spend": 427000,
+   "tier": "Low",
+   "score": 2.9,
+   "scores": {
+    "delivery": 0.0,
+    "quality": 4.1,
+    "continuity": 5.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 1.5,
+     "text": "Location risk: 2 of 5 (target 1 of 5)"
+    },
+    {
+     "points": 1.4,
+     "text": "Open corrective actions: 1 (target 0)"
+    },
+    {
+     "points": 0.0,
+     "text": "Defect rate: 210 ppm (target 200 ppm)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S033",
+   "name": "Lakeview Packaging",
+   "category": "Packaging",
+   "spend": 241000,
+   "tier": "Low",
+   "score": 1.8,
+   "scores": {
+    "delivery": 0.0,
+    "quality": 5.2,
+    "continuity": 0.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 1.4,
+     "text": "Open corrective actions: 1 (target 0)"
+    },
+    {
+     "points": 0.4,
+     "text": "Months since last audit: 7 (target 6)"
+    }
+   ],
+   "missing": []
+  },
+  {
+   "id": "S012",
+   "name": "Cobalt Controls",
+   "category": "Electronics",
+   "spend": 440000,
+   "tier": "Low",
+   "score": 0.9,
+   "scores": {
+    "delivery": 1.0,
+    "quality": 1.6,
+    "continuity": 0.0
+   },
+   "raised_by": null,
+   "reasons": [
+    {
+     "points": 0.5,
+     "text": "Defect rate: 350 ppm (target 200 ppm)"
+    },
+    {
+     "points": 0.4,
+     "text": "On-time delivery: 97.8% (target 98%)"
+    }
+   ],
+   "missing": []
+  }
+ ],
+ "tiers": [
+  {
+   "tier": "Critical",
+   "count": 4,
+   "spend": 5094000,
+   "share": 14.9
+  },
+  {
+   "tier": "High",
+   "count": 5,
+   "spend": 3036000,
+   "share": 8.9
+  },
+  {
+   "tier": "Moderate",
+   "count": 12,
+   "spend": 11147000,
+   "share": 32.6
+  },
+  {
+   "tier": "Low",
+   "count": 19,
+   "spend": 14889000,
+   "share": 43.6
+  }
+ ],
+ "total_spend": 34166000,
+ "cutoffs": {
+  "moderate": 25,
+  "high": 45,
+  "critical": 65
+ },
+ "override": 80,
+ "categories": [
+  {
+   "key": "delivery",
+   "label": "Delivery",
+   "weight": 0.35,
+   "factors": [
+    {
+     "label": "On-time delivery",
+     "weight": 0.65,
+     "good": "98%",
+     "bad": "85%"
+    },
+    {
+     "label": "Lead time",
+     "weight": 0.35,
+     "good": "14 days",
+     "bad": "60 days"
+    }
+   ]
+  },
+  {
+   "key": "quality",
+   "label": "Quality",
+   "weight": 0.35,
+   "factors": [
+    {
+     "label": "Defect rate",
+     "weight": 0.5,
+     "good": "200 ppm",
+     "bad": "5000 ppm"
+    },
+    {
+     "label": "Open corrective actions",
+     "weight": 0.2,
+     "good": "0",
+     "bad": "5"
+    },
+    {
+     "label": "Months since last audit",
+     "weight": 0.3,
+     "good": "6",
+     "bad": "30"
+    }
+   ]
+  },
+  {
+   "key": "continuity",
+   "label": "Continuity",
+   "weight": 0.3,
+   "factors": [
+    {
+     "label": "Financial health score",
+     "weight": 0.35,
+     "good": "80",
+     "bad": "40"
+    },
+    {
+     "label": "Single source",
+     "weight": 0.3,
+     "good": "No",
+     "bad": "Yes"
+    },
+    {
+     "label": "Location risk",
+     "weight": 0.2,
+     "good": "1 of 5",
+     "bad": "5 of 5"
+    },
+    {
+     "label": "ISO 9001 certified",
+     "weight": 0.15,
+     "good": "Yes",
+     "bad": "No"
+    }
+   ]
+  }
+ ]
+};
+
+(function () {
+  'use strict';
+  if (!REPORT) { document.getElementById('note').textContent = 'No data yet. Run python score.py to build this page.'; return; }
+
+  var MAIN = '#4C8DFF', SURFACE = '#05122B';
+  var suppliers = REPORT.suppliers;
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+  function svgEl(tag, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+    return node;
+  }
+  function money(value) {
+    if (value >= 1e6) return '$' + (value / 1e6).toFixed(value >= 1e7 ? 1 : 2) + 'M';
+    return '$' + Math.round(value / 1e3) + 'K';
+  }
+  function tierTag(tier) { return el('span', 'tier tier-' + tier, tier); }
+
+  // ---------- intro note + tiles ----------
+
+  document.getElementById('note').textContent =
+    suppliers.length + ' sample suppliers with ' + money(REPORT.total_spend) + ' in annual spend. Scores run from 0 to 100, and higher means riskier.';
+
+  REPORT.tiers.forEach(function (t) {
+    var tile = el('div', 'tile');
+    tile.appendChild(tierTag(t.tier));
+    tile.appendChild(el('div', 'tile-value', t.count));
+    tile.appendChild(el('div', 'tile-sub', money(t.spend) + ' a year, ' + t.share + '% of spend'));
+    document.getElementById('tiles').appendChild(tile);
+  });
+
+  // ---------- chart: spend vs risk score ----------
+
+  var risky = suppliers.filter(function (s) { return s.tier === 'High' || s.tier === 'Critical'; });
+  var riskySpend = risky.reduce(function (sum, s) { return sum + s.spend; }, 0);
+  var biggest = risky.slice().sort(function (a, b) { return b.spend - a.spend; });
+  document.getElementById('take-chart').textContent =
+    risky.length + ' of ' + suppliers.length + ' suppliers are High or Critical, and they carry ' + money(riskySpend) +
+    ' a year (' + Math.round(100 * riskySpend / REPORT.total_spend) + '% of spend). The biggest is ' +
+    biggest[0].name + ' at ' + money(biggest[0].spend) + '.';
+
+  var tip = document.getElementById('tip');
+  function hideTip() { tip.hidden = true; }
+
+  function drawChart() {
+    var box = document.getElementById('chart');
+    box.textContent = '';
+    var width = Math.max(300, box.clientWidth);
+    var narrow = width < 520;
+    var height = narrow ? 320 : 400;
+    var pad = { top: 30, right: 72, bottom: 44, left: 34 };
+    var innerW = width - pad.left - pad.right, innerH = height - pad.top - pad.bottom;
+
+    // spend goes on a log scale, otherwise the few big suppliers squash everyone else to the left
+    var spends = suppliers.map(function (s) { return s.spend; });
+    var lo = Math.log10(Math.min.apply(null, spends) * 0.8), hi = Math.log10(Math.max.apply(null, spends) * 1.25);
+    function x(spend) { return pad.left + innerW * (Math.log10(spend) - lo) / (hi - lo); }
+    function y(score) { return pad.top + innerH * (1 - score / 100); }
+
+    var svg = svgEl('svg', { viewBox: '0 0 ' + width + ' ' + height, width: width, height: height, role: 'img',
+      'aria-label': 'Scatter chart of annual spend against risk score for each supplier. The table below has the same numbers.' });
+
+    // tier bands
+    var cuts = REPORT.cutoffs;
+    var bands = [['Low', 0, cuts.moderate], ['Moderate', cuts.moderate, cuts.high], ['High', cuts.high, cuts.critical], ['Critical', cuts.critical, 100]];
+    bands.forEach(function (band, i) {
+      if (i % 2 === 1) svg.appendChild(svgEl('rect', { x: pad.left, y: y(band[2]), width: innerW, height: y(band[1]) - y(band[2]), fill: 'rgba(140,175,255,0.045)' }));
+      // tier names go in the right margin so they never sit on top of a dot
+      var label = svgEl('text', { x: width - pad.right + 10, y: (y(band[1]) + y(band[2])) / 2 + 4, 'class': 'band-text' });
+      label.textContent = band[0];
+      svg.appendChild(label);
+    });
+    [0, cuts.moderate, cuts.high, cuts.critical, 100].forEach(function (v) {
+      svg.appendChild(svgEl('line', { x1: pad.left, x2: width - pad.right, y1: y(v), y2: y(v), 'class': v === 0 || v === 100 ? 'grid-line' : 'cut-line' }));
+      var t = svgEl('text', { x: pad.left - 8, y: y(v) + 4, 'text-anchor': 'end', 'class': 'axis-text' });
+      t.textContent = v;
+      svg.appendChild(t);
+    });
+
+    // x axis
+    [50e3, 100e3, 250e3, 500e3, 1e6, 2.5e6, 5e6, 10e6, 25e6].forEach(function (v, i) {
+      if (Math.log10(v) < lo || Math.log10(v) > hi) return;
+      if (narrow && i % 2 === 0) return;
+      var t = svgEl('text', { x: x(v), y: height - 24, 'text-anchor': 'middle', 'class': 'axis-text' });
+      t.textContent = v >= 1e6 ? '$' + v / 1e6 + 'M' : '$' + v / 1e3 + 'K';
+      svg.appendChild(t);
+      svg.appendChild(svgEl('line', { x1: x(v), x2: x(v), y1: y(0), y2: y(0) + 5, 'class': 'cut-line' }));
+    });
+    var xTitle = svgEl('text', { x: pad.left + innerW / 2, y: height - 4, 'text-anchor': 'middle', 'class': 'axis-text' });
+    xTitle.textContent = 'Annual spend';
+    svg.appendChild(xTitle);
+    var yTitle = svgEl('text', { x: 0, y: 12, 'class': 'axis-text' });
+    yTitle.textContent = 'Risk score';
+    svg.appendChild(yTitle);
+
+    // dots
+    var points = suppliers.map(function (s) { return { s: s, px: x(s.spend), py: y(s.score) }; });
+    points.forEach(function (p) {
+      svg.appendChild(svgEl('circle', p.s.raised_by
+        ? { cx: p.px, cy: p.py, r: 5, fill: SURFACE, stroke: MAIN, 'stroke-width': 2 }
+        : { cx: p.px, cy: p.py, r: 5.5, fill: MAIN, stroke: SURFACE, 'stroke-width': 2 }));
+    });
+
+    // name the biggest risky ones, the rest are in the hover and the table
+    biggest.slice(0, narrow ? 1 : 2).forEach(function (s) {
+      var left = x(s.spend) > pad.left + innerW * 0.7;
+      var label = svgEl('text', { x: x(s.spend) + (left ? -11 : 11), y: y(s.score) + 4, 'text-anchor': left ? 'end' : 'start', 'class': 'dot-label' });
+      label.textContent = s.name;
+      svg.appendChild(label);
+    });
+
+    // hover: whichever dot is closest to the pointer
+    var ring = svgEl('circle', { r: 9, fill: 'none', stroke: '#EEF3FB', 'stroke-width': 1.5, visibility: 'hidden' });
+    svg.appendChild(ring);
+    svg.addEventListener('pointermove', function (event) {
+      var rect = svg.getBoundingClientRect();
+      var scale = width / rect.width;
+      var mx = (event.clientX - rect.left) * scale, my = (event.clientY - rect.top) * scale;
+      var best = null, bestDistance = 40 * 40;
+      points.forEach(function (p) {
+        var d = (p.px - mx) * (p.px - mx) + (p.py - my) * (p.py - my);
+        if (d < bestDistance) { bestDistance = d; best = p; }
+      });
+      if (!best) { ring.setAttribute('visibility', 'hidden'); hideTip(); return; }
+      ring.setAttribute('cx', best.px); ring.setAttribute('cy', best.py); ring.setAttribute('visibility', 'visible');
+      tip.textContent = '';
+      tip.appendChild(el('div', 'tip-title', best.s.name));
+      var line = el('div', 'tip-line');
+      line.appendChild(tierTag(best.s.tier));
+      tip.appendChild(line);
+      var numbers = el('div', 'tip-line');
+      numbers.appendChild(el('strong', '', 'Score ' + best.s.score));
+      numbers.appendChild(document.createTextNode(', ' + money(best.s.spend) + ' a year'));
+      tip.appendChild(numbers);
+      if (best.s.reasons.length) tip.appendChild(el('div', 'tip-line', best.s.reasons[0].text));
+      tip.hidden = false;
+      var pageX = rect.left + window.scrollX + best.px / scale, pageY = rect.top + window.scrollY + best.py / scale;
+      var left = pageX + 16;
+      if (left + tip.offsetWidth > window.scrollX + document.documentElement.clientWidth - 8) left = pageX - tip.offsetWidth - 16;
+      tip.style.left = Math.max(window.scrollX + 8, left) + 'px';
+      tip.style.top = (pageY + 14) + 'px';
+    });
+    svg.addEventListener('pointerleave', function () { ring.setAttribute('visibility', 'hidden'); hideTip(); });
+
+    box.appendChild(svg);
+  }
+
+  // ---------- supplier table ----------
+
+  var SHORT = 12;
+  var state = { tier: 'all', showAll: false, open: {} };
+  var filter = document.getElementById('tier-filter');
+  filter.appendChild(new Option('All tiers (' + suppliers.length + ')', 'all'));
+  REPORT.tiers.forEach(function (t) { filter.appendChild(new Option(t.tier + ' (' + t.count + ')', t.tier)); });
+
+  function scoreCell(value, className) {
+    var td = el('td', 'num ' + (className || ''));
+    td.appendChild(document.createTextNode(value.toFixed(1)));
+    var meter = el('span', 'meter');
+    var fill = el('i');
+    fill.style.width = value + '%';
+    meter.appendChild(fill);
+    td.appendChild(meter);
+    return td;
+  }
+
+  function detailRow(s) {
+    var tr = el('tr', 'detail');
+    var td = el('td');
+    td.colSpan = 7;
+    var grid = el('div', 'detail-grid');
+
+    var why = el('div');
+    why.appendChild(el('h3', '', 'Biggest reasons, and the points each adds to the score'));
+    var list = el('ul');
+    if (!s.reasons.length) list.appendChild(el('li', '', 'Nothing is adding risk.'));
+    s.reasons.forEach(function (r) {
+      var li = el('li');
+      li.appendChild(el('span', '', r.text));
+      li.appendChild(el('span', '', '+' + r.points.toFixed(1)));
+      list.appendChild(li);
+    });
+    why.appendChild(list);
+    if (s.raised_by) why.appendChild(el('p', 'flag', 'The overall score alone would put this supplier in a lower tier. It was raised to High because its ' + s.raised_by + ' score is ' + REPORT.override + ' or more.'));
+    if (s.missing.length) why.appendChild(el('p', 'flag', 'Missing data: ' + s.missing.join(', ') + '. Counted as full risk until it is filled in.'));
+    grid.appendChild(why);
+
+    var areas = el('div');
+    areas.appendChild(el('h3', '', 'Score by area'));
+    var areaList = el('ul');
+    REPORT.categories.forEach(function (c) {
+      var li = el('li');
+      li.appendChild(el('span', '', c.label));
+      li.appendChild(el('span', '', s.scores[c.key].toFixed(1)));
+      areaList.appendChild(li);
+    });
+    areas.appendChild(areaList);
+    grid.appendChild(areas);
+
+    td.appendChild(grid);
+    tr.appendChild(td);
+    return tr;
+  }
+
+  function drawTable() {
+    var list = suppliers.filter(function (s) { return state.tier === 'all' || s.tier === state.tier; });
+    var spend = list.reduce(function (sum, s) { return sum + s.spend; }, 0);
+    document.getElementById('count').textContent = list.length + (list.length === 1 ? ' supplier, ' : ' suppliers, ') + money(spend) + ' a year';
+    var shown = state.showAll ? list : list.slice(0, SHORT);
+
+    var table = el('table');
+    var head = el('tr');
+    [['Supplier', ''], ['Tier', ''], ['Score', 'num'], ['Delivery', 'num hide-small'], ['Quality', 'num hide-small'], ['Continuity', 'num hide-small'], ['Annual spend', 'num']].forEach(function (h) {
+      head.appendChild(el('th', h[1], h[0]));
+    });
+    table.appendChild(el('thead')).appendChild(head);
+    var body = table.appendChild(el('tbody'));
+
+    shown.forEach(function (s) {
+      var tr = el('tr', 'supplier');
+      var nameCell = el('td', 'name-cell');
+      var button = el('button', 'open-btn', s.name);
+      button.type = 'button';
+      button.setAttribute('aria-expanded', state.open[s.id] ? 'true' : 'false');
+      button.addEventListener('click', function () {
+        state.open[s.id] = !state.open[s.id];
+        drawTable();
+        var again = document.querySelector('[data-id="' + s.id + '"]');
+        if (again) again.focus();
+      });
+      button.setAttribute('data-id', s.id);
+      nameCell.appendChild(button);
+      nameCell.appendChild(el('span', 'sub', s.category));
+      tr.appendChild(nameCell);
+      var tierCell = el('td');
+      tierCell.appendChild(tierTag(s.tier));
+      tr.appendChild(tierCell);
+      tr.appendChild(scoreCell(s.score, 'strong'));
+      REPORT.categories.forEach(function (c) { tr.appendChild(scoreCell(s.scores[c.key], 'hide-small')); });
+      tr.appendChild(el('td', 'num', money(s.spend)));
+      body.appendChild(tr);
+      if (state.open[s.id]) body.appendChild(detailRow(s));
+    });
+
+    var target = document.getElementById('table');
+    target.textContent = '';
+    target.appendChild(table);
+    var more = document.getElementById('more');
+    more.hidden = list.length <= SHORT;
+    more.textContent = state.showAll ? 'Show the top ' + SHORT : 'Show all ' + list.length;
+  }
+
+  filter.addEventListener('change', function () { state.tier = filter.value; state.showAll = false; drawTable(); });
+  document.getElementById('more').addEventListener('click', function () { state.showAll = !state.showAll; drawTable(); });
+
+  // ---------- rules ----------
+
+  function drawRules() {
+    var cuts = REPORT.cutoffs;
+    document.getElementById('take-rules').textContent =
+      'Three areas, each with its own weight. The overall score sets the tier: under ' + cuts.moderate + ' is Low, ' +
+      cuts.moderate + ' to ' + cuts.high + ' Moderate, ' + cuts.high + ' to ' + cuts.critical + ' High, and ' + cuts.critical +
+      ' or more Critical. One area scoring ' + REPORT.override + ' or more makes a supplier at least High.';
+
+    var table = el('table', 'rules-table');
+    var head = el('tr');
+    [['Measure', ''], ['Weight in its area', 'num'], ['No risk at', 'num'], ['Full risk at', 'num']].forEach(function (h) { head.appendChild(el('th', h[1], h[0])); });
+    table.appendChild(el('thead')).appendChild(head);
+    var body = table.appendChild(el('tbody'));
+    REPORT.categories.forEach(function (c) {
+      var group = el('tr', 'group');
+      var cell = el('td', '', c.label + ', ' + Math.round(c.weight * 100) + '% of the overall score');
+      cell.colSpan = 4;
+      group.appendChild(cell);
+      body.appendChild(group);
+      c.factors.forEach(function (f) {
+        var tr = el('tr');
+        tr.appendChild(el('td', '', f.label));
+        tr.appendChild(el('td', 'num', Math.round(f.weight * 100) + '%'));
+        tr.appendChild(el('td', 'num', f.good));
+        tr.appendChild(el('td', 'num', f.bad));
+        body.appendChild(tr);
+      });
+    });
+    document.getElementById('rules').appendChild(table);
+  }
+
+  drawChart();
+  drawTable();
+  drawRules();
+
+  var timer, lastWidth = window.innerWidth;
+  window.addEventListener('resize', function () {
+    if (window.innerWidth === lastWidth) return;
+    lastWidth = window.innerWidth;
+    clearTimeout(timer);
+    timer = setTimeout(function () { hideTip(); drawChart(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>
